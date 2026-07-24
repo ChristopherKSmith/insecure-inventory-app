@@ -13,7 +13,6 @@
     <string name="signin_button">Sign In</string>
     <string name="register_button">Register</string>
     <string name="user_name">Enter First Name*</string>
-    <string name="user_phone_number">Enter Phone Number*</string>
     <string name="user_email">Enter Email Address*</string>
     <string name="user_pass">Enter Password*</string>
     <string name="signup_button">Sign Up</string>

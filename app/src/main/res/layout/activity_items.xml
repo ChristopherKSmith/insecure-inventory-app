@@ -107,6 +107,14 @@
             android:contentDescription="@string/sms_vector_description"
             app:srcCompat="@drawable/sms_notification" />
 
+        <ImageButton
+            android:id="@+id/signOutButton"
+            android:layout_width="56dp"
+            android:layout_height="48dp"
+            android:background="@color/lightBlue_200"
+            android:contentDescription="@string/signout_menu_item"
+            app:srcCompat="@drawable/exit_app" />
+
         <Space
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -157,6 +165,14 @@
             android:text="@string/sms_button_label"
             android:textColor="@color/black"
             android:textSize="16sp" />
+
+        <TextView
+            android:layout_width="56dp"
+            android:layout_height="wrap_content"
+            android:gravity="center_horizontal"
+            android:text="@string/signout_menu_item"
+            android:textColor="@color/black"
+            android:textSize="12sp" />
 
         <TextView
             android:id="@+id/textViewUserNameLabel"

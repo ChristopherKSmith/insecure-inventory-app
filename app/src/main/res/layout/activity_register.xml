@@ -50,21 +50,6 @@
         app:layout_constraintTop_toBottomOf="@+id/textViewLoginTitle" />
 
     <EditText
-        android:id="@+id/editTextPhoneNumber"
-        android:layout_width="320dp"
-        android:layout_height="48dp"
-        android:layout_marginTop="16dp"
-      android:background="@drawable/round_corners_field"
-      android:backgroundTint="@color/white"
-        android:ems="12"
-        android:gravity="center"
-        android:hint="@string/user_phone_number"
-        android:inputType="phone"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/editTextPersonName" />
-
-    <EditText
         android:id="@+id/editTextEmailAddress"
         android:layout_width="320dp"
         android:layout_height="48dp"
@@ -77,7 +62,7 @@
         android:inputType="textEmailAddress"
          app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/editTextPhoneNumber" />
+        app:layout_constraintTop_toBottomOf="@+id/editTextPersonName" />
 
     <EditText
         android:id="@+id/editTextPassword"
