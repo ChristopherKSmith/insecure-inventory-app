@@ -10,12 +10,15 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
-import java.util.concurrent.atomic.AtomicReference;
+import com.google.firebase.auth.FirebaseUser;
 
 /**
  * AddItemActivity allows the user to add a new inventory item to the database.
  * It provides fields for entering item details (description, quantity, and unit)
  * and includes validation to ensure proper input.
+ *
+ * <p>Item ownership comes from the verified Firebase session, not an Intent extra supplied
+ * by another screen. New records are written to the current user's Firestore collection.</p>
  */
 public class AddItemActivity extends AppCompatActivity {
     // Variables to hold item and user details
@@ -25,11 +28,17 @@ public class AddItemActivity extends AppCompatActivity {
     EditText ItemDescValue, ItemQtyValue, ItemUnitValue;
     Button CancelButton, AddItemButton;
 	Boolean EmptyHolder;
-    ItemsSQLiteHandler db;
+    FirestoreInventoryRepository repository;
 
 	@Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        FirebaseUser currentUser = AuthGuard.requireVerifiedUser(this);
+        if (currentUser == null) {
+            return;
+        }
+
         setContentView(R.layout.activity_additem);
 
         // Initialize UI components
@@ -41,11 +50,10 @@ public class AddItemActivity extends AppCompatActivity {
         ItemQtyValue = findViewById(R.id.editTextItemQuantity);
         CancelButton = findViewById(R.id.addCancelButton);
         AddItemButton = findViewById(R.id.addItemButton);
-		db = new ItemsSQLiteHandler(this);
+        repository = new FirestoreInventoryRepository();
 
-        // Retrieve user email passed from ItemsListActivity
-        AtomicReference<Intent> intent = new AtomicReference<>(getIntent());
-        EmailHolder = intent.get().getStringExtra(ItemsListActivity.UserEmail);
+        // Derive item ownership from the authenticated Firebase user.
+        EmailHolder = currentUser.getEmail();
 
         // Display user email in the TextView
         UserEmail.setText(getString(R.string.logged_user, EmailHolder));
@@ -57,7 +65,16 @@ public class AddItemActivity extends AppCompatActivity {
             String value = ItemQtyValue.getText().toString().trim();
 
             if (!value.isEmpty()) {
-                input = Integer.parseInt(value);
+                try {
+                    input = Integer.parseInt(value);
+                } catch (NumberFormatException exception) {
+                    ItemQtyValue.setError("Enter a valid quantity");
+                    return;
+                }
+            }
+            if (input >= 1000000) {
+                ItemQtyValue.setError("Quantity cannot exceed 1,000,000");
+                return;
             }
 
             total = input + 1;
@@ -70,10 +87,15 @@ public class AddItemActivity extends AppCompatActivity {
 
             String qty = ItemQtyValue.getText().toString().trim();
 
-            if (qty.equals("0")) {
+            if (qty.isEmpty() || qty.equals("0")) {
                 Toast.makeText(this, "Item Quantity is Zero", Toast.LENGTH_LONG).show();
             } else {
-                input = Integer.parseInt(qty);
+                try {
+                    input = Integer.parseInt(qty);
+                } catch (NumberFormatException exception) {
+                    ItemQtyValue.setError("Enter a valid quantity");
+                    return;
+                }
                 total = input - 1;
                 ItemQtyValue.setText(String.valueOf(total));
             }
@@ -86,33 +108,39 @@ public class AddItemActivity extends AppCompatActivity {
             this.finish();
         });
 
-        // Adding click listener to addItemButton and pass data to ItemsListActivity
-        AddItemButton.setOnClickListener(view -> InsertItemIntoDatabase());
+        AddItemButton.setOnClickListener(view -> addItemToFirestore());
     }
 
-    // Method to insert item data into the database
-    public void InsertItemIntoDatabase() {
+    @Override
+    protected void onStart() {
+        super.onStart();
+        AuthGuard.requireVerifiedUser(this);
+    }
+
+    private void addItemToFirestore() {
 		String message = CheckEditTextNotEmpty();
 
         if (!EmptyHolder) {
-       	  	String email = EmailHolder;
-        	String desc = DescHolder;
-        	String qty = QtyHolder;
-        	String unit = UnitHolder;
+            int quantity = Integer.parseInt(QtyHolder);
+            AddItemButton.setEnabled(false);
 
-            // Create and insert a new item
-        	Item item = new Item(email, desc, qty, unit);
-        	db.createItem(item);
+            // The repository adds the authenticated UID and server timestamps.
+            repository.addItem(DescHolder, quantity, UnitHolder, exception -> {
+                if (exception != null) {
+                    AddItemButton.setEnabled(true);
+                    Toast.makeText(
+                            this,
+                            "Unable to add item. Check your connection and try again.",
+                            Toast.LENGTH_LONG
+                    ).show();
+                    return;
+                }
 
-            // Notify user of success
-            Toast.makeText(this,"Item Added Successfully", Toast.LENGTH_LONG).show();
-
-            // Close activity and send result back
-			Intent add = new Intent();
-			setResult(RESULT_OK, add);
-            this.finish();
+                Toast.makeText(this, "Item Added Successfully", Toast.LENGTH_LONG).show();
+                setResult(RESULT_OK, new Intent());
+                finish();
+            });
         } else {
-            // Notify user of validation error
             Toast.makeText(this, message, Toast.LENGTH_LONG).show();
         }
     }
@@ -137,10 +165,40 @@ public class AddItemActivity extends AppCompatActivity {
 			EmptyHolder = true;
 			message = "Item Unit is Empty";
         }
-        // Validation passed
+        else if (QtyHolder.isEmpty()) {
+            ItemQtyValue.requestFocus();
+            EmptyHolder = true;
+            message = "Item Quantity is Empty";
+        }
         else {
-        	EmptyHolder = false;
-		}
+            try {
+                int quantity = Integer.parseInt(QtyHolder);
+                if (quantity < 0 || quantity > 1000000) {
+                    ItemQtyValue.requestFocus();
+                    EmptyHolder = true;
+                    message = "Item Quantity must be between 0 and 1,000,000";
+                    return message;
+                }
+            } catch (NumberFormatException exception) {
+                ItemQtyValue.requestFocus();
+                EmptyHolder = true;
+                message = "Item Quantity must be a number";
+                return message;
+            }
+            if (DescHolder.length() > 200) {
+                ItemDescValue.requestFocus();
+                EmptyHolder = true;
+                message = "Item Description cannot exceed 200 characters";
+                return message;
+            }
+            if (UnitHolder.length() > 30) {
+                ItemUnitValue.requestFocus();
+                EmptyHolder = true;
+                message = "Item Unit cannot exceed 30 characters";
+                return message;
+            }
+            EmptyHolder = false;
+        }
         // Return validation message
         return message;
     }
