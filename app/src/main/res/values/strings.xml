@@ -5,16 +5,14 @@
     <string name="ad_delete_dialog_no_button">No</string>
     <string name="ad_delete_title">Delete All Items</string>
     <string name="ad_delete_msg">Are you sure you want to delete all database items?</string>
-    <string name="forgot_popup_title">forgot password</string>
-    <string name="forgot_hint">Enter Phone Number</string>
     <string name="forgot_password">Forgot Password?</string>
-    <string name="get_button">Get</string>
     <string name="image_description">Inventory App logo</string>
     <string name="signin_button">Sign In</string>
     <string name="register_button">Register</string>
     <string name="user_name">Enter First Name*</string>
     <string name="user_email">Enter Email Address*</string>
     <string name="user_pass">Enter Password*</string>
+    <string name="password_requirements">Use 12+ characters with uppercase, lowercase, a number, and a special character.</string>
     <string name="signup_button">Sign Up</string>
     <string name="additem_activity_title">add new item</string>
     <string name="item_description_hint">Enter Item Description</string>

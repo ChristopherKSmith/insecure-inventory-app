@@ -23,6 +23,8 @@ import com.google.firebase.auth.UserProfileChangeRequest;
  */
 public class RegisterActivity extends AppCompatActivity {
 
+    private static final int MIN_PASSWORD_LENGTH = 12;
+
     private Button registerButton;
     private EditText nameInput;
     private EditText emailInput;
@@ -60,8 +62,9 @@ public class RegisterActivity extends AppCompatActivity {
             emailInput.requestFocus();
             return;
         }
-        if (password.length() < 8) {
-            passwordInput.setError("Password must be at least 8 characters");
+        String passwordError = getPasswordValidationError(password);
+        if (passwordError != null) {
+            passwordInput.setError(passwordError);
             passwordInput.requestFocus();
             return;
         }
@@ -85,6 +88,49 @@ public class RegisterActivity extends AppCompatActivity {
 
                     saveDisplayNameAndSendVerification(user, name);
                 });
+    }
+
+    /**
+     * Applies the same password composition requirements configured for Firebase Authentication.
+     * Server-side Firebase policy remains the authoritative control because client checks can be
+     * bypassed by a modified application.
+     */
+    private String getPasswordValidationError(String password) {
+        if (password.length() < MIN_PASSWORD_LENGTH) {
+            return "Use at least " + MIN_PASSWORD_LENGTH + " characters";
+        }
+
+        boolean hasUppercase = false;
+        boolean hasLowercase = false;
+        boolean hasNumber = false;
+        boolean hasSpecialCharacter = false;
+
+        for (int index = 0; index < password.length(); index++) {
+            char character = password.charAt(index);
+            if (Character.isUpperCase(character)) {
+                hasUppercase = true;
+            } else if (Character.isLowerCase(character)) {
+                hasLowercase = true;
+            } else if (Character.isDigit(character)) {
+                hasNumber = true;
+            } else if (!Character.isWhitespace(character)) {
+                hasSpecialCharacter = true;
+            }
+        }
+
+        if (!hasUppercase) {
+            return "Add at least one uppercase letter";
+        }
+        if (!hasLowercase) {
+            return "Add at least one lowercase letter";
+        }
+        if (!hasNumber) {
+            return "Add at least one number";
+        }
+        if (!hasSpecialCharacter) {
+            return "Add at least one special character";
+        }
+        return null;
     }
 
     private void saveDisplayNameAndSendVerification(FirebaseUser user, String name) {
