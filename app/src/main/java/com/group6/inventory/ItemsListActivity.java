@@ -1,11 +1,9 @@
 package com.group6.inventory;
 
 import android.Manifest;
-import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
-import android.telephony.SmsManager;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.widget.ImageButton;
@@ -23,6 +21,9 @@ import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.ListenerRegistration;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 /**
  * Activity to display and manage the list of inventory items.
@@ -33,7 +34,7 @@ public class ItemsListActivity extends AppCompatActivity {
 
     // UI components
     TextView UserName, TotalItems;
-    ImageButton AddItemButton, SmsButton, SignOutButton, DelAllItemsButton;
+    ImageButton AddItemButton, NotificationButton, SignOutButton, DelAllItemsButton;
 	ListView ItemsListView;
 
     // Firestore repository and item list
@@ -43,13 +44,12 @@ public class ItemsListActivity extends AppCompatActivity {
     CustomItemsList customItemsList;
 
     // Variables for user and app state
-    static String PhoneNumHolder;
     String userEmail;
     AlertDialog AlertDialog = null;
 
-    private static final int USER_PERMISSIONS_REQUEST_SEND_SMS = 0;
-    private static boolean smsAuthorized = false;
-	private static boolean deleteItems = false;
+    private static final int USER_PERMISSIONS_REQUEST_POST_NOTIFICATIONS = 0;
+    private static boolean deleteItems = false;
+    private final Set<String> notifiedLowItemIds = new HashSet<>();
 
     /**
      * Initializes the activity when it is created.
@@ -74,11 +74,12 @@ public class ItemsListActivity extends AppCompatActivity {
         UserName = findViewById(R.id.textViewUserNameLabel);
         TotalItems = findViewById(R.id.textViewTotalItemsCount);
         AddItemButton = findViewById(R.id.addItemButton);
-        SmsButton = findViewById(R.id.smsNotification);
+        NotificationButton = findViewById(R.id.lowInventoryNotification);
         SignOutButton = findViewById(R.id.signOutButton);
         DelAllItemsButton = findViewById(R.id.deleteAllItemsButton);
 		ItemsListView = findViewById(R.id.bodyListView);
         repository = new FirestoreInventoryRepository();
+        LowInventoryNotification.createChannel(this);
 
         userEmail = currentUser.getEmail();
         String displayName = currentUser.getDisplayName();
@@ -100,26 +101,8 @@ public class ItemsListActivity extends AppCompatActivity {
         });
         SignOutButton.setOnClickListener(view -> signOut());
 
-        // Set up click listener for SMS notifications
-        SmsButton.setOnClickListener(view -> {
-            // Request sms permission for the device
-            if (ContextCompat.checkSelfPermission(this,
-                    Manifest.permission.SEND_SMS)
-                    != PackageManager.PERMISSION_GRANTED) {
-
-                if (ActivityCompat.shouldShowRequestPermissionRationale(this,
-                        Manifest.permission.SEND_SMS)) {
-                    Toast.makeText(this,"Device SMS Permission is needed", Toast.LENGTH_LONG).show();
-                } else {
-                    ActivityCompat.requestPermissions(this,
-                            new String[] {Manifest.permission.SEND_SMS},
-                            USER_PERMISSIONS_REQUEST_SEND_SMS);
-                }
-            } else {
-                Toast.makeText(this,"Device SMS Permission is allowed", Toast.LENGTH_LONG).show();
-            }
-            // Show SMS configuration dialog
-            AlertDialog = SMSNotification.doubleButton(this);
+        NotificationButton.setOnClickListener(view -> {
+            AlertDialog = LowInventoryNotification.configurationDialog(this);
             AlertDialog.show();
         });
         // Set up click listener for deleting all items
@@ -200,6 +183,7 @@ public class ItemsListActivity extends AppCompatActivity {
         itemsRegistration = repository.listenToItems(new FirestoreInventoryRepository.ItemsListener() {
             @Override
             public void onItemsChanged(java.util.List<Item> updatedItems) {
+                notifyForNewLowInventoryItems(updatedItems);
                 // Firestore is the source of truth; replace the adapter data on every snapshot.
                 items.clear();
                 items.addAll(updatedItems);
@@ -216,6 +200,66 @@ public class ItemsListActivity extends AppCompatActivity {
                 ).show();
             }
         });
+    }
+
+    public void enableLowInventoryNotifications() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED) {
+            LowInventoryNotification.setEnabled(this, true);
+            LowInventoryNotification.show(this, getLowInventoryItems());
+            Toast.makeText(this, "Low inventory notifications enabled", Toast.LENGTH_SHORT).show();
+        } else {
+            ActivityCompat.requestPermissions(
+                    this,
+                    new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                    USER_PERMISSIONS_REQUEST_POST_NOTIFICATIONS
+            );
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == USER_PERMISSIONS_REQUEST_POST_NOTIFICATIONS) {
+            boolean granted = grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            LowInventoryNotification.setEnabled(this, granted);
+            if (granted) {
+                LowInventoryNotification.show(this, getLowInventoryItems());
+            }
+            Toast.makeText(
+                    this,
+                    granted ? "Low inventory notifications enabled" : "Notification permission denied",
+                    Toast.LENGTH_SHORT
+            ).show();
+        }
+    }
+
+    private void notifyForNewLowInventoryItems(List<Item> updatedItems) {
+        Set<String> currentLowItemIds = new HashSet<>();
+        List<Item> newlyLowItems = new ArrayList<>();
+        for (Item item : updatedItems) {
+            if ("0".equals(item.getQty())) {
+                String itemId = item.getDocumentId();
+                currentLowItemIds.add(itemId);
+                if (!notifiedLowItemIds.contains(itemId)) {
+                    newlyLowItems.add(item);
+                }
+            }
+        }
+        notifiedLowItemIds.retainAll(currentLowItemIds);
+        notifiedLowItemIds.addAll(currentLowItemIds);
+        LowInventoryNotification.show(this, newlyLowItems);
+    }
+
+    private List<Item> getLowInventoryItems() {
+        List<Item> lowItems = new ArrayList<>();
+        for (Item item : items) {
+            if ("0".equals(item.getQty())) {
+                lowItems.add(item);
+            }
+        }
+        return lowItems;
     }
 
 	// Receive and check user response from AlertDialog to delete items
@@ -241,32 +285,4 @@ public class ItemsListActivity extends AppCompatActivity {
 		}
 	}
 
-    // Receive and check user response from alertDialog to send SMS
-    public static void AllowSendSMS() {
-        smsAuthorized = true;
-    }
-
-    public static void DenySendSMS() {
-        smsAuthorized = false;
-    }
-
-    // Sends an SMS notification about items with zero quantity
-    public static void SendSMSMessage(Context context) {
-        String phoneNo = PhoneNumHolder;
-        String smsMsg = "Alert, you have items with zero as a value in your Inventory App.";
-
-        // Evaluate AlertDialog permission to send SMS and ItemQtyValue value
-        if (smsAuthorized) {
-            try {
-                SmsManager smsManager = SmsManager.getDefault();
-                smsManager.sendTextMessage(phoneNo, null, smsMsg, null, null);
-                Toast.makeText(context, "SMS Sent", Toast.LENGTH_LONG).show();
-            } catch (Exception ex) {
-                Toast.makeText(context, "Device Permission Denied", Toast.LENGTH_LONG).show();
-                ex.printStackTrace();
-            }
-        } else {
-            Toast.makeText(context, "App SMS Alert Disable", Toast.LENGTH_LONG).show();
-        }
-	}
 }

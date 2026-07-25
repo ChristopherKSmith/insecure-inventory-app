@@ -100,11 +100,11 @@
             app:srcCompat="@drawable/add_item" />
 
         <ImageButton
-            android:id="@+id/smsNotification"
+            android:id="@+id/lowInventoryNotification"
             android:layout_width="56dp"
             android:layout_height="48dp"
             android:background="@color/lightBlue_200"
-            android:contentDescription="@string/sms_vector_description"
+            android:contentDescription="@string/notification_vector_description"
             app:srcCompat="@drawable/sms_notification" />
 
         <ImageButton
@@ -158,11 +158,11 @@
             android:textSize="16sp" />
 
         <TextView
-            android:id="@+id/textViewSmsButtonLabel"
+            android:id="@+id/textViewNotificationButtonLabel"
             android:layout_width="56dp"
             android:layout_height="wrap_content"
             android:gravity="center_horizontal"
-            android:text="@string/sms_button_label"
+            android:text="@string/notification_button_label"
             android:textColor="@color/black"
             android:textSize="16sp" />
 
