@@ -1,37 +1,31 @@
 package com.group6.inventory;
 
 /**
- * Represents a user in the application.
- * Stores user details such as ID, name, phone number, email, and password.
- * Provides getter and setter methods to manage user attributes.
+ * Represents non-sensitive user profile information.
+ *
+ * Authentication credentials are managed exclusively by Firebase Authentication and must
+ * never be stored in this model.
  */
 public class User {
 
     int id;
 	String user_name;
-	String user_phone;
 	String user_email;
-	String user_pass;
 
     public User() {
         super();
     }
 
-    public User(int i, String name, String phone, String email, String password) {
+    public User(int i, String name, String email) {
         super();
         this.id = i;
 		this.user_name = name;
-        this.user_phone = phone;
         this.user_email = email;
-		this.user_pass = password;
     }
 
-    // constructor
-    public User(String name, String phone, String email, String password) {
+    public User(String name, String email) {
 		this.user_name = name;
-		this.user_phone = phone;
 		this.user_email = email;
-		this.user_pass = password;
     }
 
     public int getId() {
@@ -50,14 +44,6 @@ public class User {
         this.user_name = name;
     }
 
-	public String getUserPhone() {
-		return user_phone;
-	}
-
-	public void setUserPhone(String phone) {
-		this.user_phone = phone;
-	}
-
 	public String getUserEmail() {
 		return user_email;
 	}
@@ -65,12 +51,4 @@ public class User {
 	public void setUserEmail(String email) {
 		this.user_email = email;
 	}
-
-	public String getUserPass() {
-        return user_pass;
-    }
-
-    public void setUserPass(String pass) {
-        this.user_pass = pass;
-    }
 }
